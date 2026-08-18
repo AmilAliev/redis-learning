@@ -6,8 +6,6 @@ import com.techie.springbootrediscache.entity.Product;
 import com.techie.springbootrediscache.exception.ProductNotFoundException;
 import com.techie.springbootrediscache.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
@@ -20,7 +18,6 @@ import java.util.List;
 public class ProductService {
 
     private final ProductRepository productRepository;
-//    private final CacheManager cacheManager;
 
     @CachePut(value = CacheNames.PRODUCT_CACHE, key = "#result.id()")
     public ProductDto createProduct(ProductDto productDto) {
@@ -29,9 +26,6 @@ public class ProductService {
         product.setPrice(productDto.price());
 
         Product savedProduct = productRepository.save(product);
-
-//        Cache productCache = cacheManager.getCache("PRODUCT_CACHE");
-//        productCache.put(savedProduct.getId(), savedProduct);                //manually without annotation
 
         return new ProductDto(savedProduct.getId(), savedProduct.getName(),
                 savedProduct.getPrice());

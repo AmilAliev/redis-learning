@@ -3,3 +3,4 @@ services:
     image: redis:8.8.1
     ports:
     - "6379:6379"
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --appendonly no

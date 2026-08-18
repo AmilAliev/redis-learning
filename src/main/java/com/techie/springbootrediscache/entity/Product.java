@@ -7,7 +7,6 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 @Entity
-@Table
 @Getter
 @Setter
 public class Product {

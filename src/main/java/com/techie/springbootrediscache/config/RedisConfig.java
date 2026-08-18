@@ -1,5 +1,8 @@
 package com.techie.springbootrediscache.config;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CachingConfigurer;
+import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -9,33 +12,44 @@ import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSeriali
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 
 import java.time.Duration;
-import java.util.Set;
+import java.util.Map;
 
 @Configuration
-public class RedisConfig {
+public class RedisConfig implements CachingConfigurer {
+
+    @Value("${app.cache.key-prefix}")
+    private String keyPrefix;
+
+    @Value("${app.cache.default-ttl}")
+    private Duration defaultTtl;
+
+    @Value("${app.cache.product-ttl}")
+    private Duration productTtl;
 
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory redisConnectionFactory) {
-        // GenericJackson2JsonRedisSerializer stores the class name inside the JSON
-        // (an "@class" field), so ANY type can be cached and deserialized back —
-        // not just ProductDto like the previous Jackson2JsonRedisSerializer.
-        RedisCacheConfiguration redisCacheConfiguration = RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(Duration.ofMinutes(10))
-                .disableCachingNullValues()
-                .serializeValuesWith(RedisSerializationContext.SerializationPair
-                        .fromSerializer(new GenericJackson2JsonRedisSerializer()));
+        RedisCacheConfiguration defaults = baseConfiguration(defaultTtl);
 
         return RedisCacheManager
                 .builder(redisConnectionFactory)
-                .cacheDefaults(redisCacheConfiguration)
-                // Track hit/miss counts so Actuator can expose them at
-                // /actuator/metrics/cache.gets
+                .cacheDefaults(defaults)
+                .withInitialCacheConfigurations(Map.of(
+                        CacheNames.PRODUCT_CACHE, baseConfiguration(productTtl)))
                 .enableStatistics()
-                // Create the cache eagerly at startup. RedisCacheManager creates caches
-                // lazily by default, and Actuator/Micrometer only bind metrics to caches
-                // that already exist when the context starts — without this,
-                // /actuator/caches is empty and no cache.* metrics are published.
-                .initialCacheNames(Set.of(CacheNames.PRODUCT_CACHE))
                 .build();
+    }
+
+    private RedisCacheConfiguration baseConfiguration(Duration ttl) {
+        return RedisCacheConfiguration.defaultCacheConfig()
+                .entryTtl(ttl)
+                .disableCachingNullValues()
+                .prefixCacheNameWith(keyPrefix)
+                .serializeValuesWith(RedisSerializationContext.SerializationPair
+                        .fromSerializer(new GenericJackson2JsonRedisSerializer()));
+    }
+
+    @Override
+    public CacheErrorHandler errorHandler() {
+        return new LoggingCacheErrorHandler();
     }
 }
